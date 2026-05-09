@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Resume Analyzer</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="container">
+            <div class="navbar-brand">
+                <i class="fas fa-file-alt"></i>
+                <span>AI Resume Analyzer</span>
+            </div>
+            <p class="navbar-subtitle">Optimize your resume for ATS and boost your chances</p>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <div class="container main-content">
+        <div class="row">
+            <!-- Upload Section -->
+            <div class="col-md-6 upload-section">
+                <div class="card">
+                    <h2><i class="fas fa-cloud-upload-alt"></i> Upload Resume</h2>
+                    <p class="card-description">Upload your PDF resume to get instant analysis</p>
+                    
+                    <form id="uploadForm" enctype="multipart/form-data">
+                        <div class="upload-area" id="uploadArea">
+                            <i class="fas fa-file-pdf"></i>
+                            <h3>Drag and drop your PDF</h3>
+                            <p>or click to browse</p>
+                            <input type="file" id="fileInput" name="resume" accept=".pdf" required>
+                        </div>
+                        <div id="fileName" class="file-name" style="display: none;"></div>
+                        <button type="submit" class="btn btn-primary" id="analyzeBtn">
+                            <i class="fas fa-spinner"></i> Analyze Resume
+                        </button>
+                    </form>
+
+                    <div class="info-box">
+                        <h4><i class="fas fa-circle-info"></i> Info</h4>
+                        <ul>
+                            <li>Supported format: PDF only</li>
+                            <li>Maximum file size: 5 MB</li>
+                            <li>Analysis takes 2-3 seconds</li>
+                            <li>No data is stored on our servers</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Results Section -->
+            <div class="col-md-6 results-section">
+                <div id="resultsContainer" style="display: none;">
+                    <!-- Resume Score -->
+                    <div class="card score-card">
+                        <h2>Resume Score</h2>
+                        <div class="score-display">
+                            <div class="score-circle">
+                                <span class="score-value" id="scoreValue">0</span>
+                                <span class="score-label">/100</span>
+                            </div>
+                            <div class="score-interpretation" id="scoreInterpretation"></div>
+                        </div>
+                    </div>
+
+                    <!-- Contact Information -->
+                    <div class="card">
+                        <h3><i class="fas fa-phone"></i> Contact Information</h3>
+                        <div id="contactInfo" class="info-grid">
+                            <!-- Populated by JavaScript -->
+                        </div>
+                    </div>
+
+                    <!-- Technical Skills -->
+                    <div class="card">
+                        <h3><i class="fas fa-code"></i> Technical Skills</h3>
+                        <div id="technicalSkills" class="skills-grid">
+                            <!-- Populated by JavaScript -->
+                        </div>
+                    </div>
+
+                    <!-- Soft Skills -->
+                    <div class="card">
+                        <h3><i class="fas fa-handshake"></i> Soft Skills</h3>
+                        <div id="softSkills" class="skills-tags">
+                            <!-- Populated by JavaScript -->
+                        </div>
+                    </div>
+
+                    <!-- Keywords -->
+                    <div class="card">
+                        <h3><i class="fas fa-tag"></i> Top Keywords</h3>
+                        <div id="keywords" class="keywords-cloud">
+                            <!-- Populated by JavaScript -->
+                        </div>
+                    </div>
+
+                    <!-- Education -->
+                    <div class="card">
+                        <h3><i class="fas fa-graduation-cap"></i> Education</h3>
+                        <div id="education" class="education-list">
+                            <!-- Populated by JavaScript -->
+                        </div>
+                    </div>
+
+                    <!-- Suggestions -->
+                    <div class="card suggestions-card">
+                        <h3><i class="fas fa-lightbulb"></i> Improvement Suggestions</h3>
+                        <div id="suggestions" class="suggestions-list">
+                            <!-- Populated by JavaScript -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Loading State -->
+                <div id="loadingContainer" style="display: none;" class="card">
+                    <div class="loading-spinner">
+                        <i class="fas fa-spinner fa-spin"></i>
+                        <p>Analyzing your resume...</p>
+                    </div>
+                </div>
+
+                <!-- Error State -->
+                <div id="errorContainer" style="display: none;" class="card error-card">
+                    <h3><i class="fas fa-exclamation-circle"></i> Error</h3>
+                    <p id="errorMessage"></p>
+                    <button class="btn btn-secondary" onclick="resetForm()">
+                        <i class="fas fa-redo"></i> Try Again
+                    </button>
+                </div>
+
+                <!-- Initial State -->
+                <div id="initialState" class="card initial-state">
+                    <i class="fas fa-arrow-left"></i>
+                    <p>Upload a resume to get started</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <p>AI Resume Analyzer • Built for Portfolio</p>
+            <p>Optimize, Analyze, and Succeed</p>
+        </div>
+    </footer>
+
+    <script>
+        // DOM Elements
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileName = document.getElementById('fileName');
+        const uploadForm = document.getElementById('uploadForm');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        
+        const resultsContainer = document.getElementById('resultsContainer');
+        const loadingContainer = document.getElementById('loadingContainer');
+        const errorContainer = document.getElementById('errorContainer');
+        const initialState = document.getElementById('initialState');
+
+        // Drag and drop handling
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                fileInput.files = files;
+                updateFileName(files[0].name);
+            }
+        });
+
+        // File input change
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                updateFileName(e.target.files[0].name);
+            }
+        });
+
+        function updateFileName(name) {
+            fileName.textContent = `📄 ${name}`;
+            fileName.style.display = 'block';
+        }
+
+        // Form submission
+        uploadForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            if (!fileInput.files.length) {
+                showError('Please select a file');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('resume', fileInput.files[0]);
+
+            showLoading();
+
+            try {
+                const response = await fetch('/analyze', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || 'Analysis failed');
+                }
+
+                const data = await response.json();
+                displayResults(data);
+            } catch (error) {
+                showError(error.message);
+            }
+        });
+
+        function showLoading() {
+            initialState.style.display = 'none';
+            resultsContainer.style.display = 'none';
+            errorContainer.style.display = 'none';
+            loadingContainer.style.display = 'block';
+            analyzeBtn.disabled = true;
+            analyzeBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Analyzing...';
+        }
+
+        function showError(message) {
+            initialState.style.display = 'none';
+            resultsContainer.style.display = 'none';
+            loadingContainer.style.display = 'none';
+            errorContainer.style.display = 'block';
+            document.getElementById('errorMessage').textContent = message;
+            analyzeBtn.disabled = false;
+            analyzeBtn.innerHTML = '<i class="fas fa-spinner"></i> Analyze Resume';
+        }
+
+        function displayResults(data) {
+            loadingContainer.style.display = 'none';
+            errorContainer.style.display = 'none';
+            initialState.style.display = 'none';
+            resultsContainer.style.display = 'block';
+            analyzeBtn.disabled = false;
+            analyzeBtn.innerHTML = '<i class="fas fa-check"></i> Analyzed!';
+
+            // Update score
+            const score = data.resume_score;
+            document.getElementById('scoreValue').textContent = Math.round(score);
+            updateScoreInterpretation(score);
+
+            // Update contact info
+            displayContactInfo(data.contact_info);
+
+            // Update technical skills
+            displayTechnicalSkills(data.skills.technical);
+
+            // Update soft skills
+            displaySoftSkills(data.skills.soft);
+
+            // Update keywords
+            displayKeywords(data.keywords);
+
+            // Update education
+            displayEducation(data.education);
+
+            // Update suggestions
+            displaySuggestions(data.suggestions);
+        }
+
+        function updateScoreInterpretation(score) {
+            const interpretation = document.getElementById('scoreInterpretation');
+            let text = '';
+            let color = '';
+
+            if (score >= 80) {
+                text = 'Excellent Resume!';
+                color = '#4CAF50';
+            } else if (score >= 60) {
+                text = 'Good Resume';
+                color = '#2196F3';
+            } else if (score >= 40) {
+                text = 'Room for Improvement';
+                color = '#FF9800';
+            } else {
+                text = 'Needs Major Updates';
+                color = '#F44336';
+            }
+
+            interpretation.textContent = text;
+            interpretation.style.color = color;
+        }
+
+        function displayContactInfo(contactInfo) {
+            const container = document.getElementById('contactInfo');
+            container.innerHTML = '';
+
+            if (contactInfo.email) {
+                container.innerHTML += `<div class="info-item"><strong>Email:</strong> ${contactInfo.email}</div>`;
+            } else {
+                container.innerHTML += `<div class="info-item missing"><strong>Email:</strong> Not found</div>`;
+            }
+
+            if (contactInfo.phone) {
+                container.innerHTML += `<div class="info-item"><strong>Phone:</strong> ${contactInfo.phone}</div>`;
+            } else {
+                container.innerHTML += `<div class="info-item missing"><strong>Phone:</strong> Not found</div>`;
+            }
+
+            if (contactInfo.urls && contactInfo.urls.length > 0) {
+                container.innerHTML += `<div class="info-item"><strong>Links:</strong> ${contactInfo.urls.length} found</div>`;
+            } else {
+                container.innerHTML += `<div class="info-item missing"><strong>Links:</strong> None found</div>`;
+            }
+        }
+
+        function displayTechnicalSkills(skills) {
+            const container = document.getElementById('technicalSkills');
+            container.innerHTML = '';
+
+            if (Object.keys(skills).length === 0) {
+                container.innerHTML = '<p class="no-data">No technical skills detected</p>';
+                return;
+            }
+
+            for (const [category, skillList] of Object.entries(skills)) {
+                if (skillList.length > 0) {
+                    const categoryHtml = `
+                        <div class="skill-category">
+                            <h4>${category}</h4>
+                            <div class="skill-tags">
+                                ${skillList.map(skill => `<span class="skill-tag">${skill}</span>`).join('')}
+                            </div>
+                        </div>
+                    `;
+                    container.innerHTML += categoryHtml;
+                }
+            }
+        }
+
+        function displaySoftSkills(skills) {
+            const container = document.getElementById('softSkills');
+            container.innerHTML = '';
+
+            if (skills.length === 0) {
+                container.innerHTML = '<p class="no-data">No soft skills detected</p>';
+            } else {
+                container.innerHTML = skills.map(skill => `<span class="skill-tag">${skill}</span>`).join('');
+            }
+        }
+
+        function displayKeywords(keywords) {
+            const container = document.getElementById('keywords');
+            container.innerHTML = '';
+
+            if (keywords.length === 0) {
+                container.innerHTML = '<p class="no-data">No keywords found</p>';
+            } else {
+                container.innerHTML = keywords.map((keyword, index) => {
+                    const size = 0.8 + (index / keywords.length) * 0.4;
+                    return `<span class="keyword" style="font-size: ${size}rem;">${keyword}</span>`;
+                }).join('');
+            }
+        }
+
+        function displayEducation(education) {
+            const container = document.getElementById('education');
+            container.innerHTML = '';
+
+            if (education.length === 0) {
+                container.innerHTML = '<p class="no-data">No education details found</p>';
+            } else {
+                container.innerHTML = education.map(edu => `<div class="education-item">• ${edu}</div>`).join('');
+            }
+        }
+
+        function displaySuggestions(suggestions) {
+            const container = document.getElementById('suggestions');
+            container.innerHTML = '';
+
+            suggestions.forEach(suggestion => {
+                const icon = suggestion.startsWith('✅') ? '✅' : 
+                            suggestion.startsWith('❌') ? '❌' : '➕';
+                container.innerHTML += `<div class="suggestion-item">${suggestion}</div>`;
+            });
+        }
+
+        function resetForm() {
+            uploadForm.reset();
+            fileName.style.display = 'none';
+            resultsContainer.style.display = 'none';
+            errorContainer.style.display = 'none';
+            loadingContainer.style.display = 'none';
+            initialState.style.display = 'block';
+            analyzeBtn.disabled = false;
+            analyzeBtn.innerHTML = '<i class="fas fa-spinner"></i> Analyze Resume';
+        }
+    </script>
+</body>
+</html>
